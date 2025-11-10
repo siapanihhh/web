@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Server Monitor</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,sans-serif}
+        body{background:linear-gradient(135deg,#111827,#1f2937);color:#f9fafb;min-height:100vh;padding:16px}
+        .container{max-width:1200px;margin:0 auto}
+        .header{text-align:center;margin-bottom:2rem;padding:1.5rem}
+        .logo{font-size:2.5rem;font-weight:700;background:linear-gradient(135deg,#3b82f6,#10b981);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:0.5rem}
+        .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:2rem}
+        .stat-card{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:1.5rem;text-align:center;transition:transform 0.2s}
+        .stat-card:hover{transform:translateY(-2px)}
+        .stat-number{font-size:2rem;font-weight:700;margin-bottom:0.25rem}
+        .search-box{display:flex;gap:1rem;margin-bottom:2rem}
+        .search-input{flex:1;padding:1rem;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:white;font-size:1rem}
+        .search-input:focus{outline:none;border-color:#3b82f6}
+        .btn{padding:1rem 2rem;background:#3b82f6;color:white;border:none;border-radius:8px;font-size:1rem;cursor:pointer;transition:background 0.2s}
+        .btn:hover{background:#2563eb}
+        .players-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
+        .player-card{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:1.5rem}
+        .player-header{display:flex;align-items:center;gap:1rem;margin-bottom:1rem}
+        .player-avatar{width:40px;height:40px;background:linear-gradient(135deg,#3b82f6,#10b981);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700}
+        .player-name{font-weight:600}
+        .loading{text-align:center;padding:3rem}
+        .loading-spinner{width:40px;height:40px;border:4px solid rgba(255,255,255,0.1);border-left:4px solid #3b82f6;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 1rem}
+        @keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+        @media (max-width:768px){.search-box{flex-direction:column}.players-grid{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">🎮 IDP Server Monitor</div>
+	    <div class="logo">by Skyline</div>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number" id="onlineCount">0</div>
+                <div>Online Players</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="serverStatus">Online</div>
+                <div>Server Status</div>
+            </div>
+        </div>
+
+        <div class="search-box">
+            <input type="text" class="search-input" id="searchInput" placeholder="Search players...">
+            <button class="btn" id="refreshBtn">Refresh</button>
+        </div>
+
+        <div id="playersContainer">
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <div>Loading server data...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Encrypted server configuration (tetap)
+        const _0x1a2b3=['YmFrNHBs','c2VydmVy','cGxheWVy','ZGF0YQ==','bG9hZGluZw==','b25saW5l','c3RhdHVz','c2VhcmNo','cmVmcmVzaA==','ZXJyb3I=','c3VjY2Vzcw==','cmVhZHk=','dXBkYXRl','Y29ubmVjdA==','ZGlzcGxheQ==','aW5mbw==','bGlzdA==','Y291bnQ=','bmFtZQ==','cGluZw==','aWRlbnRpZmljZXJz','YXZhdGFy','Y2FyZA==','Z3JpZA==','Y29udGFpbmVy','c3RhdHM=','aGVhZGVy','bG9nbw==','dGl0bGU=','c3R5bGU=','c2NyaXB0','ZnVuY3Rpb24=','cmV0dXJu','YXN5bmM=','YXdhaXQ=','ZmV0Y2g=','anNvbg==','cmVzcG9uc2U=','b2s=','Y2F0Y2g=','ZXhjZXB0aW9u','Y29uc29sZQ==','bG9n','ZXJyb3JNc2c=','dHJ5','ZmluYWxseQ==','c2V0SW50ZXJ2YWw=','Y2xlYXJJbnRlcnZhbA==','ZG9jdW1lbnQ=','Z2V0RWxlbWVudEJ5SWQ=','aW5uZXJIVE1M','dmFsdWU=','YWRkRXZlbnRMaXN0ZW5lcg==','Y2xpY2s=','a2V5dXA=','aW5wdXQ=','ZmlsdGVy','bWFw','am9pbg==','dG9Mb3dlckNhc2U=','aW5jbHVkZXM=','dHJpbQ==','cmVwbGFjZQ==','c3BsaXQ=','Y2hhckF0','c3Vic3RyaW5n','c3RhcnRzV2l0aA==','bGVuZ3Ro','cmVkdWNl','cm91bmQ=','c29ydA==','ZGF0ZQ==','Z2V0VGltZQ==','c2V0VGltZQ==','bm93','cGVyZm9ybWFuY2U=','Z2V0RW50cmllcw==','bG9hZEV2ZW50','dGltZW91dA==','c2V0VGltZW91dA==','YWJvcnQ=','Y29udHJvbGxlcg==','c2lnbmFs','cmFjZQ==','YWxs','YW55','cHJveHk=','Y3Jvc3M=','b3JpZ2lu','YWNjZXNz','Y29udHJvbA==','YWxsb3c=','aGVhZGVycw==','Y29udGVudA==','dHlwZQ==','YXBwbGljYXRpb24=','dGV4dA==','aHRtbA==','Y3Nz','c3R5bGVzaGVldA==','c2NyaXB0cw==','bGluaw==','cmVs','aHJlZg==','c3Jj','dHlwZQ==','bW9kdWxl','bm9zY3JpcHQ=','YXN5bmM=','ZGVmZXI=','Y2hhcnNldA==','VVRGLTg=','dmlld3BvcnQ=','d2lkdGg=','ZGV2aWNlLXdpZHRo','aW5pdGlhbC1zY2FsZQ==','MS4w','bmFtZQ==','ZGVzY3JpcHRpb24=','a2V5d29yZHM=','YXV0aG9y','dGhlbWUtY29sb3I=','IzAwMDAwMA==','bWFuaWZlc3Q=','ZGlzcGxheQ==','c3RhbmRhbG9uZQ==','YmFja2dyb3VuZC1jb2xvcg==','IyZmZmY=','c3RhcnRfdXJs','Lw==','c2NvcGU=','aWNvbg==','c2l6ZXM=','NzJ4NzI=','OTZ4OTY=','MTI4eDEyOA==','MTQ0eDE0NA==','MTUyeDE1Mg==','MTkyeDE5Mg==','Mzg0eDM4NA==','NTEyeDUxMg==','bWFza2FibGUtcG9seWdvbg==','IyNmZmY=','IyMwMDA='];
+        
+        // Decode function (tetap)
+        const _0x3c4d5 = function(s) {
+            return decodeURIComponent(escape(atob(s)));
+        };
+
+        // Server ID (tetap)
+        const SERVER_ID = _0x3c4d5(_0x1a2b3[0]);
+
+        // Fast working proxies (tetap)
+        const PROXIES = [
+            'https://api.allorigins.win/raw?url=',
+            'https://corsproxy.io/?',
+            'https://api.codetabs.com/v1/proxy?quest='
+        ];
+
+        let serverData = null;
+        let allPlayers = [];
+        // Ambil elemen input pencarian
+        const searchInput = document.getElementById('searchInput'); 
+
+        // Fast load function
+        async function loadData() {
+            const targetUrl = `https://servers-frontend.fivem.net/api/servers/single/${SERVER_ID}`;
+            const container = document.getElementById('playersContainer');
+            
+            // 🔥 Perbaikan 1: Ambil search term saat ini sebelum refresh
+            const currentSearchTerm = searchInput.value.trim(); 
+            
+            try {
+                container.innerHTML = '<div class="loading"><div class="loading-spinner"></div><div>Loading...</div></div>';
+                
+                // Hapus tampilan jumlah pemain yang dicari saat loading
+                const existingSearchCountDisplay = document.getElementById('searchCountDisplay');
+                if (existingSearchCountDisplay) existingSearchCountDisplay.remove();
+
+                // Try all proxies simultaneously
+                const requests = PROXIES.map(proxy => 
+                    fetch(proxy + encodeURIComponent(targetUrl), {
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json' }
+                    }).then(r => r.ok ? r.json() : Promise.reject())
+                    .catch(() => null)
+                );
+
+                // Get first successful response
+                const results = await Promise.all(requests);
+                const successful = results.find(r => r !== null);
+
+                if (successful) {
+                    serverData = successful;
+                    allPlayers = serverData.Data.players || [];
+                    // 🔥 Perbaikan 1: Teruskan search term ke updateDisplay
+                    updateDisplay(currentSearchTerm); 
+                } else {
+                    throw new Error('All proxies failed');
+                }
+
+            } catch (error) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 2rem; color: #ef4444;">
+                        <div>⚠️ Connection Failed</div>
+                        <div style="margin-top: 0.5rem; font-size: 0.9rem; color: #9ca3af;">
+                            Server might be offline or blocked
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Update display
+        function updateDisplay(searchTerm = '') {
+            const container = document.getElementById('playersContainer');
+            const onlineCount = document.getElementById('onlineCount');
+            const players = searchTerm ? filterPlayers(searchTerm) : allPlayers;
+
+            onlineCount.textContent = allPlayers.length;
+            
+            // 🔥 Perbaikan 2: Menambahkan elemen untuk menampilkan jumlah pemain yang dicari
+            const searchCountDisplay = document.getElementById('searchCountDisplay');
+            if (searchCountDisplay) {
+                searchCountDisplay.remove(); // Hapus yang lama jika ada
+            }
+            
+            if (searchTerm) {
+                const countDiv = document.createElement('div');
+                countDiv.id = 'searchCountDisplay';
+                countDiv.style.marginBottom = '1rem';
+                countDiv.style.fontSize = '1rem';
+                countDiv.style.color = '#9ca3af';
+                countDiv.innerHTML = `Pemain ditemukan: **${players.length}** untuk *"${searchTerm}"*`;
+                
+                // Masukkan tepat sebelum playersContainer
+                container.parentNode.insertBefore(countDiv, container);
+            }
+
+            if (players.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 2rem; color: #6b7280;">
+                        <div>👻 No players found</div>
+                        ${searchTerm ? `<div style="margin-top: 0.5rem;">for "${searchTerm}"</div>` : ''}
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="players-grid">
+                    ${players.map(player => `
+                        <div class="player-card">
+                            <div class="player-header">
+                                <div class="player-avatar">
+                                    ${(player.name || '?')[0].toUpperCase()}
+                                </div>
+                                <div>
+                                    <div class="player-name">${player.name || 'Unknown'}</div>
+                                    <div style="font-size: 0.8rem; color: #9ca3af;">
+                                        ID: ${player.id} | Ping: ${player.ping || 0}ms
+                                    </div>
+                                </div>
+                            </div>
+                            ${player.identifiers ? `
+                                <div style="font-size: 0.8rem; color: #9ca3af;">
+                                    ${player.identifiers.slice(0, 2).map(id => 
+                                        `<div>${formatIdentifier(id)}</div>`
+                                    ).join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // Helper functions (tetap)
+        function filterPlayers(term) {
+            return allPlayers.filter(p => 
+                (p.name || '').toLowerCase().includes(term.toLowerCase()) ||
+                (p.identifiers || []).join(' ').toLowerCase().includes(term.toLowerCase())
+            );
+        }
+
+        function formatIdentifier(id) {
+            if (id.startsWith('license:')) return `🔑 ${id.substring(8)}`;
+            if (id.startsWith('steam:')) return `🎮 ${id.substring(6)}`;
+            if (id.startsWith('discord:')) return `💬 ${id.substring(8)}`;
+            return `📝 ${id}`;
+        }
+
+        // Event listeners
+        document.getElementById('refreshBtn').addEventListener('click', loadData);
+        
+        // Perbarui event listener untuk memanggil updateDisplay dengan nilai input saat ini
+        searchInput.addEventListener('input', (e) => {
+            updateDisplay(e.target.value.trim());
+        });
+
+        // Auto refresh every 20 seconds
+        setInterval(loadData, 20000);
+
+        // Initial load
+        loadData();
+    </script>
+</body>
+</html>
